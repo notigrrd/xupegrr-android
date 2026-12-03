@@ -3,33 +3,32 @@ package com.xuper.tvpc
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.activity.viewModels
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import com.xuper.tvpc.portal.Channel
+import com.xuper.tvpc.portal.TvViewModel
+import com.xuper.tvpc.ui.AppRoot
+import com.xuper.tvpc.ui.PlayerScreen
 
 class MainActivity : ComponentActivity() {
+  private val vm: TvViewModel by viewModels()
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
       MaterialTheme {
-        Surface(Modifier.fillMaxSize()) {
-          Column {
-            Text("XuperTV Android — conecta tu backend en PortalClient.kt")
-            HomeScreen()
-          }
+        Surface {
+          var current by remember { mutableStateOf<Channel?>(null) }
+          val ch = current
+          if (ch == null) AppRoot(vm, onOpen = { current = it })
+          else PlayerScreen(ch, onBack = { current = null })
         }
       }
     }
   }
-}
-
-@Composable
-fun HomeScreen() {
-  // TODO: grid 7 pestañas como ui/ (TV, Destacados, Película, Series, Kids, Anime, Explorar)
-  // D-pad: usa focusable() + onKeyEvent como en desktop-controls.js
-  Text("Home 7 tabs (TODO: Retrofit home->Title list)")
 }

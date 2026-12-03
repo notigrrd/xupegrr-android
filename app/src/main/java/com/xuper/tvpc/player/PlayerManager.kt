@@ -6,15 +6,14 @@ import androidx.media3.common.PlaybackParameters
 import androidx.media3.exoplayer.ExoPlayer
 
 /**
- * Equivalente a desktop-media.js + desktop-video-intercept.js
- * ExoPlayer ya maneja HLS/TS/MP4 sin ffmpeg-relay.
- * Atajos PC -> Android TV:
- *   F11 -> fullscreen, +/-10s, 0.75x-4x, CC subtítulos
+ * Equivale a desktop-media.js de la versión PC.
+ * ExoPlayer maneja HLS/TS/MP4 directo, sin relay FFmpeg.
+ * Atajos: ±10s, velocidad 0.75x–4x (igual que el player de PC).
  */
 class PlayerManager(ctx: Context) {
-  val exo = ExoPlayer.Builder(ctx).build()
+  val exo: ExoPlayer = ExoPlayer.Builder(ctx).build()
 
-  fun play(url: String, startMs: Long = 0) {
+  fun play(url: String, startMs: Long = 0L) {
     exo.setMediaItem(MediaItem.fromUri(url))
     exo.prepare()
     if (startMs > 0) exo.seekTo(startMs)
@@ -22,11 +21,15 @@ class PlayerManager(ctx: Context) {
   }
 
   fun seekBy(deltaMs: Long) {
-    exo.seekTo((exo.currentPosition + deltaMs).coerceAtLeast(0))
+    exo.seekTo((exo.currentPosition + deltaMs).coerceAtLeast(0L))
   }
 
   fun setSpeed(speed: Float) {
     exo.playbackParameters = PlaybackParameters(speed)
+  }
+
+  fun toggle(): Boolean {
+    return if (exo.isPlaying) { exo.pause(); false } else { exo.play(); true }
   }
 
   fun release() { exo.release() }
