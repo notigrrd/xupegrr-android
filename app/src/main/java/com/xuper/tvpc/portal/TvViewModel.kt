@@ -25,6 +25,15 @@ private val KEY_FAVS = stringSetPreferencesKey("favs")
 
 const val MX_URL = "https://iptv-org.github.io/iptv/countries/mx.m3u"
 const val AR_URL = "https://iptv-org.github.io/iptv/countries/ar.m3u"
+private val PACKS = listOf(
+  Triple("mx.m3u", "México", MX_URL),
+  Triple("ar.m3u", "Argentina", AR_URL),
+  Triple("es.m3u", "España", "https://iptv-org.github.io/iptv/countries/es.m3u"),
+  Triple("co.m3u", "Colombia", "https://iptv-org.github.io/iptv/countries/co.m3u"),
+  Triple("cl.m3u", "Chile", "https://iptv-org.github.io/iptv/countries/cl.m3u"),
+  Triple("tdt.m3u", "TDT", "https://www.tdtchannels.com/lists/tv.m3u8"),
+  Triple("spa.m3u", "Español", "https://iptv-org.github.io/iptv/languages/spa.m3u")
+)
 
 data class UiState(
   val channels: List<Channel> = emptyList(),
@@ -58,12 +67,11 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
   private fun bundled(): List<Channel> {
     val am = getApplication<Application>().assets
     val out = ArrayList<Channel>()
-    try {
-      out += M3uParser.parse(am.open("mx.m3u").bufferedReader().readText(), "México")
-    } catch (_: Exception) {}
-    try {
-      out += M3uParser.parse(am.open("ar.m3u").bufferedReader().readText(), "Argentina")
-    } catch (_: Exception) {}
+    for ((file, label, _) in PACKS) {
+      try {
+        out += M3uParser.parse(am.open(file).bufferedReader().readText(), label)
+      } catch (_: Exception) {}
+    }
     return merge(out)
   }
 
@@ -81,15 +89,13 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
       _state.value = _state.value.copy(loading = true, error = null)
       try {
         val all = ArrayList<Channel>()
-        try {
-          all += M3uParser.parse(fetch(MX_URL), "México")
-        } catch (e: Exception) {
-          all += bundled().filter { it.source == "México" }
-        }
-        try {
-          all += M3uParser.parse(fetch(AR_URL), "Argentina")
-        } catch (e: Exception) {
-          all += bundled().filter { it.source == "Argentina" }
+        val base = bundled()
+        for ((_, label, url) in PACKS) {
+          try {
+            all += M3uParser.parse(fetch(url), label)
+          } catch (_: Exception) {
+            all += base.filter { it.source == label }
+          }
         }
         val custom = customUrl.value.trim()
         if (custom.isNotEmpty()) {
