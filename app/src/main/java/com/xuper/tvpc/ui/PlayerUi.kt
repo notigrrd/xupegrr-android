@@ -32,9 +32,9 @@ import com.xuper.tvpc.portal.Channel
 
 /** Player a pantalla completa: atrás, ∓10s, velocidad y controles nativos ExoPlayer. */
 @Composable
-fun PlayerScreen(ch: Channel, onBack: () -> Unit) {
+fun PlayerScreen(ch: Channel, onBack: () -> Unit, onStreamError: () -> Unit = {}) {
   val ctx = LocalContext.current
-  val mgr = remember(ch.url) { PlayerManager(ctx).also { it.play(ch.url) } }
+  val mgr = remember(ch.url) { PlayerManager(ctx, onError = onStreamError).also { it.play(ch.url) } }
   val speeds = listOf(0.75f, 1f, 1.25f, 1.5f, 2f, 4f)
   val speed = remember { mutableFloatStateOf(1f) }
   val playing = remember { mutableStateOf(true) }

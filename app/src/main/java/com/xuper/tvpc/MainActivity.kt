@@ -26,7 +26,7 @@ class MainActivity : ComponentActivity() {
           var current by remember { mutableStateOf<Channel?>(null) }
           val ch = current
           if (ch == null) AppRoot(vm, onOpen = { current = it })
-          else PlayerScreen(ch, onBack = { current = null })
+          else PlayerScreen(ch, onBack = { current = null }, onStreamError = { vm.refreshOnError() })
         }
       }
     }

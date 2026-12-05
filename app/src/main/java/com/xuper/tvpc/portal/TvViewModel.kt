@@ -25,14 +25,16 @@ private val KEY_FAVS = stringSetPreferencesKey("favs")
 
 const val MX_URL = "https://iptv-org.github.io/iptv/countries/mx.m3u"
 const val AR_URL = "https://iptv-org.github.io/iptv/countries/ar.m3u"
+private data class PackDef(val asset: String, val label: String, val hostingerUrl: String, val upstreamUrl: String)
+
 private val PACKS = listOf(
-  Triple("mx.m3u", "México", MX_URL),
-  Triple("ar.m3u", "Argentina", AR_URL),
-  Triple("es.m3u", "España", "https://iptv-org.github.io/iptv/countries/es.m3u"),
-  Triple("co.m3u", "Colombia", "https://iptv-org.github.io/iptv/countries/co.m3u"),
-  Triple("cl.m3u", "Chile", "https://iptv-org.github.io/iptv/countries/cl.m3u"),
-  Triple("tdt.m3u", "TDT", "https://www.tdtchannels.com/lists/tv.m3u8"),
-  Triple("spa.m3u", "Español", "https://iptv-org.github.io/iptv/languages/spa.m3u")
+  PackDef("mx.m3u", "México", "https://tv.elnoti.top/canales_mx.m3u", MX_URL),
+  PackDef("ar.m3u", "Argentina", "https://tv.elnoti.top/canales_ar.m3u", AR_URL),
+  PackDef("es.m3u", "España", "https://tv.elnoti.top/canales_es.m3u", "https://iptv-org.github.io/iptv/countries/es.m3u"),
+  PackDef("co.m3u", "Colombia", "https://tv.elnoti.top/canales_co.m3u", "https://iptv-org.github.io/iptv/countries/co.m3u"),
+  PackDef("cl.m3u", "Chile", "https://tv.elnoti.top/canales_cl.m3u", "https://iptv-org.github.io/iptv/countries/cl.m3u"),
+  PackDef("tdt.m3u", "TDT", "https://tv.elnoti.top/canales_tdt.m3u", "https://www.tdtchannels.com/lists/tv.m3u8"),
+  PackDef("spa.m3u", "Español", "https://tv.elnoti.top/canales_spa.m3u", "https://iptv-org.github.io/iptv/languages/spa.m3u")
 )
 
 data class UiState(
@@ -57,19 +59,33 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
     .map { it[KEY_CUSTOM].orEmpty() }
     .stateIn(viewModelScope, SharingStarted.Eagerly, "")
 
+  private var lastErrorRefreshMs = 0L
+
   init {
     viewModelScope.launch(Dispatchers.IO) {
-      _state.value = UiState(channels = bundled(), loading = true)
-      refresh()
+      // Nivel 1: carga local instantánea (caché o assets empaquetados), 0 peticiones de red al abrir
+      _state.value = UiState(channels = bundled(), loading = false)
     }
   }
+
+  fun refreshOnError() {
+    val now = System.currentTimeMillis()
+    if (now - lastErrorRefreshMs < 6L * 3600_000L) return
+    lastErrorRefreshMs = now
+    refresh()
+  }
+
+  private fun cacheFile(name: String): java.io.File =
+    java.io.File(getApplication<Application>().filesDir, "cache_$name")
 
   private fun bundled(): List<Channel> {
     val am = getApplication<Application>().assets
     val out = ArrayList<Channel>()
-    for ((file, label, _) in PACKS) {
+    for (p in PACKS) {
       try {
-        out += M3uParser.parse(am.open(file).bufferedReader().readText(), label)
+        val cf = cacheFile(p.asset)
+        val txt = if (cf.exists() && cf.length() > 32) cf.readText() else am.open(p.asset).bufferedReader().readText()
+        out += M3uParser.parse(txt, p.label)
       } catch (_: Exception) {}
     }
     return merge(out)
@@ -90,11 +106,18 @@ class TvViewModel(app: Application) : AndroidViewModel(app) {
       try {
         val all = ArrayList<Channel>()
         val base = bundled()
-        for ((_, label, url) in PACKS) {
-          try {
-            all += M3uParser.parse(fetch(url), label)
+        for (p in PACKS) {
+          // Nivel 2: Hostinger (tv.elnoti.top actualizado por OCI) -> Nivel 3: Upstream directo
+          val txt = try {
+            fetch(p.hostingerUrl)
           } catch (_: Exception) {
-            all += base.filter { it.source == label }
+            try { fetch(p.upstreamUrl) } catch (_: Exception) { null }
+          }
+          if (!txt.isNullOrBlank()) {
+            try { cacheFile(p.asset).writeText(txt) } catch (_: Exception) {}
+            all += M3uParser.parse(txt, p.label)
+          } else {
+            all += base.filter { it.source == p.label }
           }
         }
         val custom = customUrl.value.trim()
